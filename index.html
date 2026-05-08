@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Muranti — Rural Telugu ↔ English NLP Translator</title>
+    <meta name="description" content="Real-time AI-powered voice translator for rural Telugu and English using MuRIL-inspired NLP models running in-browser.">
+    <link rel="stylesheet" href="styles.css">
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+</head>
+<body>
+
+    <!-- ── LOADING SCREEN ── -->
+    <div id="loadingScreen" class="loading-screen">
+        <div class="loading-card">
+            <div class="loading-logo">
+                <i class="fa-solid fa-microchip pulse-icon"></i>
+            </div>
+            <h2>Muranti</h2>
+            <p class="loading-subtitle">Initializing NLP Translation Engine</p>
+            <div class="model-info-row">
+                <span class="model-tag"><i class="fa-brands fa-python"></i> opus-mt-te-en</span>
+                <span class="model-tag"><i class="fa-solid fa-globe"></i> MyMemory API</span>
+                <span class="model-tag"><i class="fa-solid fa-microphone"></i> Web Speech API</span>
+            </div>
+            <div class="progress-container">
+                <div class="progress-bar" id="progressBar"></div>
+            </div>
+            <p class="progress-label" id="progressLabel">Downloading NLP Model (first-time only)...</p>
+            <p class="progress-note">Model is cached after first load. This may take ~30 seconds.</p>
+        </div>
+    </div>
+
+    <!-- ── MAIN APP ── -->
+    <div id="mainApp" class="main-app hidden">
+        <div class="background-blobs">
+            <div class="blob blob-1"></div>
+            <div class="blob blob-2"></div>
+            <div class="blob blob-3"></div>
+        </div>
+
+        <div class="page-wrapper">
+            <!-- Header -->
+            <header class="app-header">
+                <div class="header-left">
+                    <h1><i class="fa-solid fa-language"></i> Muranti</h1>
+                    <p class="subtitle">Rural Telugu ↔ English NLP Translator</p>
+                </div>
+                <div class="header-right">
+                    <div class="status-pill" id="modelStatus">
+                        <span class="status-dot green"></span> NLP Model Active
+                    </div>
+                    <div class="stats-pill">
+                        <i class="fa-solid fa-database"></i> 100 Phrases · 10 Categories
+                    </div>
+                </div>
+            </header>
+
+            <!-- Direction Toggle -->
+            <div class="direction-toggle-bar">
+                <button class="dir-btn active" id="btnTeEn" onclick="setDirection('te-en')">
+                    <i class="fa-solid fa-arrow-right-long"></i>
+                    <span>Rural Telugu → English</span>
+                </button>
+                <div class="swap-icon" onclick="swapDirection()">
+                    <i class="fa-solid fa-arrows-rotate"></i>
+                </div>
+                <button class="dir-btn" id="btnEnTe" onclick="setDirection('en-te')">
+                    <i class="fa-solid fa-arrow-right-long"></i>
+                    <span>English → Telugu</span>
+                </button>
+            </div>
+
+            <!-- Translator Interface -->
+            <section class="translator-interface">
+                <!-- Source Panel -->
+                <div class="lang-card source-card">
+                    <div class="card-header">
+                        <span class="lang-label" id="srcLangLabel">
+                            <span class="lang-flag">🇮🇳</span> Rural Telugu
+                        </span>
+                        <button class="icon-btn" id="clearBtn" title="Clear" onclick="clearAll()">
+                            <i class="fa-solid fa-xmark"></i>
+                        </button>
+                    </div>
+
+                    <div class="mic-zone">
+                        <button id="recordBtn" class="record-btn" title="Tap to speak">
+                            <i class="fa-solid fa-microphone" id="micIcon"></i>
+                        </button>
+                        <div class="mic-label" id="micLabel">Tap to speak</div>
+                        <div class="sound-bars" id="soundBars">
+                            <span></span><span></span><span></span><span></span><span></span>
+                        </div>
+                    </div>
+
+                    <div class="divider-or"><span>or type</span></div>
+
+                    <textarea id="srcInput" class="text-input" placeholder="Type text here..." rows="3"></textarea>
+                    <button class="translate-btn" id="translateBtn" onclick="handleTranslate()">
+                        <i class="fa-solid fa-bolt"></i> Translate
+                    </button>
+                </div>
+
+                <!-- Pipeline Visualizer -->
+                <div class="pipeline-viz">
+                    <div class="pipe-node asr-node tooltip" id="nodeAsr">
+                        <i class="fa-solid fa-wave-square"></i>
+                        <div class="tooltiptext">ASR: Speech → Text</div>
+                    </div>
+                    <div class="pipe-line" id="line1"></div>
+                    <div class="pipe-node mt-node tooltip" id="nodeMt">
+                        <i class="fa-solid fa-microchip"></i>
+                        <div class="tooltiptext">NLP: MuRIL Translation</div>
+                    </div>
+                    <div class="pipe-line" id="line2"></div>
+                    <div class="pipe-node tts-node tooltip" id="nodeTts">
+                        <i class="fa-solid fa-comment-dots"></i>
+                        <div class="tooltiptext">TTS: Text → Speech</div>
+                    </div>
+                </div>
+
+                <!-- Target Panel -->
+                <div class="lang-card target-card">
+                    <div class="card-header">
+                        <span class="lang-label" id="tgtLangLabel">
+                            <span class="lang-flag">🇬🇧</span> English
+                        </span>
+                        <button class="icon-btn play-btn" id="playBtn" title="Read aloud" onclick="speakOutput()" disabled>
+                            <i class="fa-solid fa-volume-high"></i>
+                        </button>
+                    </div>
+
+                    <div class="output-area" id="outputArea">
+                        <div class="output-placeholder">
+                            <i class="fa-solid fa-arrow-left-long"></i>
+                            <span>Translation appears here</span>
+                        </div>
+                        <div class="translation-loader" id="loader" style="display:none">
+                            <div class="spinner"></div>
+                            <span id="loaderMsg">Running NLP model...</span>
+                        </div>
+                        <div id="translationResult" style="display:none"></div>
+                    </div>
+
+                    <div class="confidence-bar" id="confidenceBar" style="display:none">
+                        <span>Model Confidence</span>
+                        <div class="conf-track"><div class="conf-fill" id="confFill"></div></div>
+                        <span id="confPct">—</span>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Phrasebook Section -->
+            <section class="phrasebook-section">
+                <div class="phrasebook-header">
+                    <h2><i class="fa-solid fa-book-open"></i> Rural Telugu Phrasebook</h2>
+                    <p>100 household sentences — click any card to translate instantly</p>
+                </div>
+
+                <div class="category-tabs" id="categoryTabs">
+                    <button class="cat-tab active" onclick="filterCategory('all', this)">All</button>
+                    <button class="cat-tab" onclick="filterCategory('Greetings', this)">🙏 Greetings</button>
+                    <button class="cat-tab" onclick="filterCategory('Kitchen', this)">🍳 Kitchen</button>
+                    <button class="cat-tab" onclick="filterCategory('Meals', this)">🍚 Meals</button>
+                    <button class="cat-tab" onclick="filterCategory('Chores', this)">🧹 Chores</button>
+                    <button class="cat-tab" onclick="filterCategory('Family', this)">👨‍👩‍👧 Family</button>
+                    <button class="cat-tab" onclick="filterCategory('Health', this)">🏥 Health</button>
+                    <button class="cat-tab" onclick="filterCategory('Farming', this)">🌾 Farming</button>
+                    <button class="cat-tab" onclick="filterCategory('Shopping', this)">🛒 Shopping</button>
+                    <button class="cat-tab" onclick="filterCategory('Guests', this)">🏠 Guests</button>
+                    <button class="cat-tab" onclick="filterCategory('Feelings', this)">💭 Feelings</button>
+                </div>
+
+                <div class="phrase-grid" id="phraseGrid"></div>
+            </section>
+        </div>
+    </div>
+
+    <script type="module" src="app.js"></script>
+</body>
+</html>
